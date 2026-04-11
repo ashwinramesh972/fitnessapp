@@ -3,20 +3,24 @@ import { progressApi } from '../../api/progressApi';
 import WaterCard from './WaterCard';
 import SleepCard from './SleepCard';
 import SleepLogModal from './SleepLogModal';
-import { Flame, TrendingDown, Scale } from 'lucide-react';
+import ErrorState from '../../components/common/ErrorState';
+import { Flame, TrendingDown } from 'lucide-react';
 import clsx from 'clsx';
 
 const Dashboard = () => {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData]               = useState(null);
+  const [loading, setLoading]         = useState(true);
+  const [error, setError]             = useState('');
   const [showSleepModal, setShowSleepModal] = useState(false);
 
   const fetchDashboard = async () => {
     try {
+      setError('');
       const result = await progressApi.getDashboard();
       setData(result);
     } catch (err) {
       console.error('Dashboard load failed', err);
+      setError(err.response?.data?.error || 'Failed to load dashboard.');
     } finally {
       setLoading(false);
     }
@@ -30,6 +34,13 @@ const Dashboard = () => {
         <div className="w-10 h-10 border-4 border-slate-200 border-t-blue-500 rounded-full animate-spin" />
         <p className="text-xs text-slate-400 font-medium">Loading your day...</p>
       </div>
+    </div>
+  );
+
+  // FIX: Use ErrorState component instead of blank screen
+  if (error) return (
+    <div className="flex items-center justify-center h-full min-h-screen bg-slate-50 p-6">
+      <ErrorState message={error} onRetry={() => { setLoading(true); fetchDashboard(); }} />
     </div>
   );
 
@@ -50,10 +61,10 @@ const Dashboard = () => {
           </p>
         </div>
         <div className={clsx(
-          "px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-widest",
+          'px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-widest',
           isOnTrack
-            ? "bg-emerald-100 text-emerald-700"
-            : "bg-amber-100 text-amber-700"
+            ? 'bg-emerald-100 text-emerald-700'
+            : 'bg-amber-100 text-amber-700'
         )}>
           {isOnTrack ? '✓ On Track' : '⚠ Over'}
         </div>
@@ -73,24 +84,9 @@ const Dashboard = () => {
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-5 border-t border-white/8">
-            <CaloriePill
-              label="TDEE"
-              value={(data?.tdee || 0).toFixed(0)}
-              sub="maintenance"
-              color="text-slate-300"
-            />
-            <CaloriePill
-              label="Eaten"
-              value={`+${(data?.caloriesIn || 0).toFixed(0)}`}
-              sub="consumed"
-              color="text-emerald-400"
-            />
-            <CaloriePill
-              label="Burned"
-              value={`−${(data?.caloriesBurned || 0).toFixed(0)}`}
-              sub="cardio"
-              color="text-orange-400"
-            />
+            <CaloriePill label="TDEE"   value={(data?.tdee          || 0).toFixed(0)} sub="maintenance" color="text-slate-300" />
+            <CaloriePill label="Eaten"  value={`+${(data?.caloriesIn     || 0).toFixed(0)}`} sub="consumed" color="text-emerald-400" />
+            <CaloriePill label="Burned" value={`−${(data?.caloriesBurned || 0).toFixed(0)}`} sub="cardio" color="text-orange-400" />
           </div>
         </div>
         <Flame className="absolute -right-3 -bottom-3 w-32 h-32 text-white/4" />
@@ -153,8 +149,9 @@ const Dashboard = () => {
                 style={{
                   width: `${Math.min(
                     ((data.currentWeight - data.lastWeight) /
-                     (data.currentWeight - data.targetWeight)) * 100, 100
-                  )}%`
+                     Math.max(data.currentWeight - data.targetWeight, 1)) * 100,
+                    100
+                  )}%`,
                 }}
               />
             </div>

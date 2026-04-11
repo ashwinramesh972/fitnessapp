@@ -9,6 +9,7 @@ import PlanSelection from './pages/Workout/PlanSelection';
 import FoodPage from './pages/Food/FoodPage';
 import JournalPage from './pages/Journal/JournalPage';
 import ProgressPage from './pages/Progress/ProgressPage';
+import CardioPage from './pages/Cardio/CardioPage';
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -21,15 +22,18 @@ const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/Register" element={<Register/>} />
+      <Route path="/register" element={<Register />} />
+
       <Route element={<ProtectedRoute><MobileAppLayout /></ProtectedRoute>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/workout" element={<WorkoutToday />} />
         <Route path="/plans" element={<PlanSelection />} />
-        <Route path="/food" element={<FoodPage/>} />
-        <Route path="/journal" element={<JournalPage/>} />
-        <Route path="/progress" element={<ProgressPage/> }/>
+        <Route path="/food" element={<FoodPage />} />
+        <Route path="/journal" element={<JournalPage />} />
+        <Route path="/progress" element={<ProgressPage />} />
+        <Route path="/cardio" element={<CardioPage />} />
       </Route>
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
