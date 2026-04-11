@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // CRITICAL: We use your laptop's actual network IP here. 
 // If we used 'localhost', your phone would try to find the backend on the phone itself!
-const BASE_URL = 'http://192.168.220.39:5000/api'; 
+const BASE_URL = `${import.meta.env.VITE_API_URL}/api`;
 
 const axiosClient = axios.create({
   baseURL: BASE_URL,
