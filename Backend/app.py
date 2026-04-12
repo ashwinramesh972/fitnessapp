@@ -10,11 +10,9 @@ def create_app():
 
     CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
 
-
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
-
 
     import models
 
@@ -38,6 +36,7 @@ def create_app():
     app.register_blueprint(plan_bp,     url_prefix="/api/plan")
     app.register_blueprint(progress_bp, url_prefix="/api/progress")
 
+    # ── CLI commands ──────────────────────────────────────────────────────────
 
     @app.cli.command("seed")
     def seed():
@@ -59,6 +58,16 @@ def create_app():
         """Seed only the workout plan"""
         from seeders.plan_seeder import seed_plan
         seed_plan()
+
+    @app.cli.command("seed-demo")
+    def seed_demo():
+        """Seed 14 days of realistic demo data for testing all screens.
+        
+        Creates user: demo / demo123 with full history across all modules.
+        Requires foods + plan to be seeded first (flask seed).
+        """
+        from seeders.demo_seeder import seed_demo as _seed_demo
+        _seed_demo()
 
     return app
 

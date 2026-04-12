@@ -6,7 +6,6 @@ instance/
 
 # Environment
 .env
-
 # React / Node
 node_modules/
 dist/
