@@ -4,6 +4,51 @@ from datetime import date, datetime
 from extensions import db
 from models import FoodItem, FoodLog, FoodLogItem, FoodRecommendation, UserPlan
 from helpers.calorie_helper import calculate_nutrition, units_to_grams
+from datetime import date as _date, timedelta
+from sqlalchemy import and_
+ 
+def get_food_history(user_id, days=30):
+    """
+    Return food logs for the last N days, grouped by date.
+    Newest day first.
+    """
+    since = _date.today() - timedelta(days=days)
+ 
+    logs = FoodLog.query.filter(
+        and_(
+            FoodLog.user_id == user_id,
+            FoodLog.date >= since,
+        )
+    ).order_by(FoodLog.date.desc()).all()
+ 
+    # Group by date
+    by_date = {}
+    for log in logs:
+        d = log.date.isoformat()
+        if d not in by_date:
+            by_date[d] = {
+                "date":           d,
+                "total_calories": 0.0,
+                "total_protein":  0.0,
+                "total_carbs":    0.0,
+                "total_fat":      0.0,
+                "meals":          [],
+            }
+        by_date[d]["total_calories"] += log.total_calories()
+        by_date[d]["total_protein"]  += log.total_protein()
+        by_date[d]["total_carbs"]    += log.total_carbs()
+        by_date[d]["total_fat"]      += log.total_fat()
+        by_date[d]["meals"].append(_food_log_payload(log))
+ 
+    for d in by_date:
+        by_date[d]["total_calories"] = round(by_date[d]["total_calories"], 1)
+        by_date[d]["total_protein"]  = round(by_date[d]["total_protein"],  1)
+        by_date[d]["total_carbs"]    = round(by_date[d]["total_carbs"],    1)
+        by_date[d]["total_fat"]      = round(by_date[d]["total_fat"],      1)
+ 
+    result = sorted(by_date.values(), key=lambda x: x["date"], reverse=True)
+ 
+    return {"days": days, "history": result}, None
 
 
 def search_food(query):

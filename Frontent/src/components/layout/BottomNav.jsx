@@ -1,15 +1,16 @@
+// src/components/layout/BottomNav.jsx
 import { NavLink } from 'react-router-dom';
 import { Home, Dumbbell, Utensils, BookOpen, LineChart, Flame } from 'lucide-react';
 import clsx from 'clsx';
 
 const BottomNav = () => {
   const navItems = [
-    { name: 'Home',    path: '/',        icon: Home },
-    { name: 'Workout', path: '/workout', icon: Dumbbell },
-    { name: 'Food',    path: '/food',    icon: Utensils },
-    { name: 'Cardio',  path: '/cardio',  icon: Flame },
-    { name: 'Journal', path: '/journal', icon: BookOpen },
-    { name: 'Progress',path: '/progress',icon: LineChart },
+    { name: 'Home',    path: '/',       icon: Home       },
+    { name: 'Workout', path: '/workout',icon: Dumbbell   },
+    { name: 'Food',    path: '/food',   icon: Utensils   },
+    { name: 'Cardio',  path: '/cardio', icon: Flame      },
+    { name: 'Journal', path: '/journal',icon: BookOpen   },
+    { name: 'Stats',   path: '/stats',  icon: LineChart  },  // was /progress → now /stats hub
   ];
 
   return (
@@ -25,7 +26,9 @@ const BottomNav = () => {
                 className={({ isActive }) =>
                   clsx(
                     'flex flex-col items-center justify-center w-full h-full space-y-0.5 transition-colors duration-200',
-                    isActive ? 'text-brand-primary' : 'text-slate-400 hover:text-slate-600'
+                    isActive
+                      ? 'text-brand-primary'
+                      : 'text-slate-400 hover:text-slate-600'
                   )
                 }
               >
