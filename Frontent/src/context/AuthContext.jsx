@@ -1,13 +1,13 @@
+// src/context/AuthContext.jsx
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '../api/authApi';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [user, setUser]     = useState(null);
   const [loading, setLoading] = useState(true);
-  // Track token in state so React "sees" the change
-  const [token, setToken] = useState(localStorage.getItem('fitos_token'));
+  const [token, setToken]   = useState(localStorage.getItem('fitos_token'));
 
   useEffect(() => {
     const initAuth = async () => {
@@ -16,38 +16,45 @@ export const AuthProvider = ({ children }) => {
           const userData = await authApi.getMe();
           setUser(userData);
         } catch (err) {
-          // If token is invalid/expired, clean up
+          // Token invalid/expired and refresh failed — axiosClient will redirect
           handleLogout();
         }
       }
       setLoading(false);
     };
     initAuth();
-  }, [token]); // Re-run whenever token state changes
+  }, [token]);
 
   const login = async (credentials) => {
     const data = await authApi.login(credentials);
-    localStorage.setItem('fitos_token', data.token);
-    setToken(data.token); // Trigger state update
+    // authApi.login() already stores both tokens in localStorage
+    setToken(data.token);
     setUser(data.user);
   };
 
   const register = async (userData) => {
     const data = await authApi.register(userData);
-    localStorage.setItem('fitos_token', data.token);
-    setToken(data.token); // Trigger state update
+    setToken(data.token);
     setUser(data.user);
-    // Backend returns token on register, so auto-login works here
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await authApi.logout(); } catch (_) {}
     localStorage.removeItem('fitos_token');
+    localStorage.removeItem('fitos_refresh_token');
     setToken(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, login, register, logout: handleLogout, loading }}>
+    <AuthContext.Provider value={{
+      user,
+      setUser,
+      login,
+      register,
+      logout: handleLogout,
+      loading,
+    }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react';
+// src/pages/Dashboard/Dashboard.jsx
+import { useState, useEffect, useCallback } from 'react';
 import { progressApi } from '../../api/progressApi';
+import { sleepApi } from '../../api/metricsApi';
 import WaterCard from './WaterCard';
 import SleepCard from './SleepCard';
 import SleepLogModal from './SleepLogModal';
@@ -13,20 +15,39 @@ const Dashboard = () => {
   const [error, setError]             = useState('');
   const [showSleepModal, setShowSleepModal] = useState(false);
 
-  const fetchDashboard = async () => {
+  // Phase 2: active sleep session state
+  const [activeSession, setActiveSession] = useState(null);
+
+  const fetchDashboard = useCallback(async () => {
     try {
       setError('');
       const result = await progressApi.getDashboard();
       setData(result);
     } catch (err) {
-      console.error('Dashboard load failed', err);
       setError(err.response?.data?.error || 'Failed to load dashboard.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { fetchDashboard(); }, []);
+  const fetchActiveSleep = useCallback(async () => {
+    try {
+      const res = await sleepApi.getActiveSession();
+      setActiveSession(res.active ? res.session : null);
+    } catch (_) {
+      setActiveSession(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+    fetchActiveSleep();
+  }, [fetchDashboard, fetchActiveSleep]);
+
+  const handleRefresh = () => {
+    fetchDashboard();
+    fetchActiveSleep();
+  };
 
   if (loading) return (
     <div className="flex items-center justify-center h-full min-h-screen bg-slate-50">
@@ -37,7 +58,6 @@ const Dashboard = () => {
     </div>
   );
 
-  // FIX: Use ErrorState component instead of blank screen
   if (error) return (
     <div className="flex items-center justify-center h-full min-h-screen bg-slate-50 p-6">
       <ErrorState message={error} onRetry={() => { setLoading(true); fetchDashboard(); }} />
@@ -62,9 +82,7 @@ const Dashboard = () => {
         </div>
         <div className={clsx(
           'px-3 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-widest',
-          isOnTrack
-            ? 'bg-emerald-100 text-emerald-700'
-            : 'bg-amber-100 text-amber-700'
+          isOnTrack ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
         )}>
           {isOnTrack ? '✓ On Track' : '⚠ Over'}
         </div>
@@ -84,29 +102,30 @@ const Dashboard = () => {
           </div>
 
           <div className="grid grid-cols-3 gap-3 pt-5 border-t border-white/8">
-            <CaloriePill label="TDEE"   value={(data?.tdee          || 0).toFixed(0)} sub="maintenance" color="text-slate-300" />
-            <CaloriePill label="Eaten"  value={`+${(data?.caloriesIn     || 0).toFixed(0)}`} sub="consumed" color="text-emerald-400" />
-            <CaloriePill label="Burned" value={`−${(data?.caloriesBurned || 0).toFixed(0)}`} sub="cardio" color="text-orange-400" />
+            <CaloriePill label="TDEE"   value={(data?.tdee          || 0).toFixed(0)} sub="maintenance"  color="text-slate-300"  />
+            <CaloriePill label="Eaten"  value={`+${(data?.caloriesIn     || 0).toFixed(0)}`} sub="consumed"     color="text-emerald-400"/>
+            <CaloriePill label="Burned" value={`−${(data?.caloriesBurned || 0).toFixed(0)}`} sub="cardio"       color="text-orange-400" />
           </div>
         </div>
         <Flame className="absolute -right-3 -bottom-3 w-32 h-32 text-white/4" />
       </section>
 
-      {/* Water + Sleep */}
+      {/* Water + Sleep — Phase 2: pass activeSession + onRefresh */}
       <div className="grid grid-cols-2 gap-3">
-        <WaterCard totalMl={data?.waterMl} onUpdate={fetchDashboard} />
-        <SleepCard totalHours={data?.sleepHours} onLogClick={() => setShowSleepModal(true)} />
+        <WaterCard totalMl={data?.waterMl} onUpdate={handleRefresh} />
+        <SleepCard
+          totalHours={data?.sleepHours}
+          activeSession={activeSession}
+          onLogClick={() => setShowSleepModal(true)}
+          onRefresh={handleRefresh}
+        />
       </div>
 
       {/* Macros */}
       <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-            Daily Macros
-          </h3>
-          <span className="text-[10px] text-slate-400">
-            {(data?.caloriesIn || 0).toFixed(0)} kcal eaten
-          </span>
+          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Daily Macros</h3>
+          <span className="text-[10px] text-slate-400">{(data?.caloriesIn || 0).toFixed(0)} kcal eaten</span>
         </div>
         <div className="space-y-3.5">
           <MacroBar label="Protein" current={data?.protein} target={200} color="#3B82F6" />
@@ -118,9 +137,7 @@ const Dashboard = () => {
       {/* Weight snapshot */}
       {data?.lastWeight > 0 && (
         <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
-          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">
-            Weight
-          </h3>
+          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Weight</h3>
           <div className="flex items-end justify-between">
             <div className="flex items-baseline gap-1">
               <span className="text-3xl font-black text-slate-800">{data.lastWeight}</span>
@@ -142,20 +159,6 @@ const Dashboard = () => {
               )}
             </div>
           </div>
-          {data.targetWeight > 0 && (
-            <div className="mt-3 h-2 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-emerald-400 rounded-full transition-all duration-700"
-                style={{
-                  width: `${Math.min(
-                    ((data.currentWeight - data.lastWeight) /
-                     Math.max(data.currentWeight - data.targetWeight, 1)) * 100,
-                    100
-                  )}%`,
-                }}
-              />
-            </div>
-          )}
         </section>
       )}
 
@@ -165,15 +168,13 @@ const Dashboard = () => {
           onClose={() => setShowSleepModal(false)}
           onSuccess={() => {
             setShowSleepModal(false);
-            fetchDashboard();
+            handleRefresh();
           }}
         />
       )}
     </div>
   );
 };
-
-// ── Sub-components ──────────────────────────────────────────────────────────
 
 const CaloriePill = ({ label, value, sub, color }) => (
   <div className="text-center">
@@ -185,14 +186,12 @@ const CaloriePill = ({ label, value, sub, color }) => (
 
 const MacroBar = ({ label, current, target, color }) => {
   const pct = Math.min(((current || 0) / target) * 100, 100);
-  const val = (current || 0).toFixed(0);
-
   return (
     <div className="space-y-1.5">
       <div className="flex justify-between items-baseline">
         <span className="text-xs font-bold text-slate-600">{label}</span>
         <span className="text-xs text-slate-400 tabular-nums">
-          <span className="font-bold text-slate-700">{val}</span>/{target}g
+          <span className="font-bold text-slate-700">{(current || 0).toFixed(0)}</span>/{target}g
         </span>
       </div>
       <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
