@@ -1,9 +1,12 @@
+# modules/food/routes.py
+
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from modules.food.control import (
     search_food, get_categories, get_recommendations,
     log_food, get_today_food, delete_food_item, get_food_history,
+    add_custom_food, delete_custom_food, get_user_custom_foods,
 )
 
 food_bp = Blueprint("food", __name__)
@@ -12,8 +15,9 @@ food_bp = Blueprint("food", __name__)
 @food_bp.route("/search", methods=["GET"])
 @jwt_required()
 def search():
+    user_id = int(get_jwt_identity())
     q = request.args.get("q", "")
-    result, error = search_food(q)
+    result, error = search_food(q, user_id=user_id)
     if error:
         return jsonify(error), error["code"]
     return jsonify(result), 200
@@ -75,6 +79,52 @@ def history():
 def delete_item(item_id):
     user_id = int(get_jwt_identity())
     result, error = delete_food_item(user_id, item_id)
+    if error:
+        return jsonify(error), error["code"]
+    return jsonify(result), 200
+
+
+# ── Phase 2: Custom food endpoints ───────────────────────────────────────────
+
+@food_bp.route("/custom", methods=["GET"])
+@jwt_required()
+def list_custom():
+    """List all custom foods created by the current user."""
+    user_id = int(get_jwt_identity())
+    result, error = get_user_custom_foods(user_id)
+    if error:
+        return jsonify(error), error["code"]
+    return jsonify(result), 200
+
+
+@food_bp.route("/custom", methods=["POST"])
+@jwt_required()
+def create_custom():
+    """
+    Add a new custom food.
+    Body: {
+        name: str,
+        calories_per_100g: float,
+        protein_per_100g: float (optional),
+        carbs_per_100g: float (optional),
+        fat_per_100g: float (optional),
+        serving_grams: float (optional — creates unit support)
+    }
+    """
+    user_id = int(get_jwt_identity())
+    data = request.get_json()
+    result, error = add_custom_food(user_id, data)
+    if error:
+        return jsonify(error), error["code"]
+    return jsonify(result), 201
+
+
+@food_bp.route("/custom/<int:food_id>", methods=["DELETE"])
+@jwt_required()
+def remove_custom(food_id):
+    """Delete a custom food (must be owner)."""
+    user_id = int(get_jwt_identity())
+    result, error = delete_custom_food(user_id, food_id)
     if error:
         return jsonify(error), error["code"]
     return jsonify(result), 200

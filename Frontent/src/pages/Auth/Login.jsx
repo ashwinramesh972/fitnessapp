@@ -1,61 +1,117 @@
+// src/pages/Auth/Login.jsx
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 
 const Login = () => {
   const [credentials, setCredentials] = useState({ username: '', password: '' });
-  const [error, setError] = useState('');
-  const { login } = useAuth();
-  const navigate = useNavigate();
+  // Phase 2: field-level errors
+  const [fieldErrors, setFieldErrors]  = useState({});
+  const [generalError, setGeneralError] = useState('');
+  const [showPwd, setShowPwd]          = useState(false);
+  const [loading, setLoading]          = useState(false);
+
+  const { login }   = useAuth();
+  const navigate    = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+    setFieldErrors({});
+    setGeneralError('');
+    setLoading(true);
+
     try {
       await login(credentials);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.error || 'Invalid username or password');
+      const data = err.response?.data;
+      if (data?.field) {
+        // Field-specific error from backend
+        setFieldErrors({ [data.field]: data.error });
+      } else {
+        setGeneralError(data?.error || 'Something went wrong. Please try again.');
+      }
+    } finally {
+      setLoading(false);
     }
   };
+
+  const InputField = ({ name, type = 'text', label, placeholder, extra }) => (
+    <div>
+      <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 ml-1">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          type={type}
+          className={`w-full p-4 bg-slate-50 rounded-2xl outline-none transition-all text-sm font-medium ${
+            fieldErrors[name]
+              ? 'border-2 border-red-300 focus:border-red-400'
+              : 'border-2 border-transparent focus:border-brand-primary/30 focus:ring-2 focus:ring-brand-primary/10'
+          }`}
+          placeholder={placeholder}
+          value={credentials[name]}
+          onChange={(e) => {
+            setCredentials({ ...credentials, [name]: e.target.value });
+            if (fieldErrors[name]) setFieldErrors(f => ({ ...f, [name]: '' }));
+          }}
+          required
+        />
+        {extra}
+      </div>
+      {fieldErrors[name] && (
+        <div className="flex items-center gap-1.5 mt-1.5 ml-1">
+          <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+          <p className="text-xs text-red-500 font-medium">{fieldErrors[name]}</p>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen p-6 bg-slate-50">
       <div className="w-full max-w-sm bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <h1 className="text-2xl font-bold text-brand-dark mb-2">Welcome Back</h1>
-        <p className="text-sm text-slate-500 mb-8">Login to track your 16-week cut</p>
-        
+        <p className="text-sm text-slate-500 mb-8">Login to track your transformation</p>
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 ml-1">Username</label>
-            <input
-              type="text"
-              className="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-brand-primary/20 transition-all outline-none"
-              placeholder="ashwin"
-              value={credentials.username}
-              onChange={(e) => setCredentials({ ...credentials, username: e.target.value })}
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 ml-1">Password</label>
-            <input
-              type="password"
-              className="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-brand-primary/20 transition-all outline-none"
-              placeholder="••••••••"
-              value={credentials.password}
-              onChange={(e) => setCredentials({ ...credentials, password: e.target.value })}
-              required
-            />
-          </div>
+          <InputField
+            name="username"
+            label="Username"
+            placeholder="ashwin"
+          />
+          <InputField
+            name="password"
+            type={showPwd ? 'text' : 'password'}
+            label="Password"
+            placeholder="••••••••"
+            extra={
+              <button
+                type="button"
+                onClick={() => setShowPwd(v => !v)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"
+              >
+                {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            }
+          />
 
-          {error && <p className="text-red-500 text-xs font-medium ml-1">{error}</p>}
+          {generalError && (
+            <div className="flex items-center gap-2 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <p className="text-xs text-red-600 font-medium">{generalError}</p>
+            </div>
+          )}
 
-          <button 
-            type="submit" 
-            className="w-full py-4 bg-brand-dark text-white rounded-2xl font-bold shadow-lg shadow-slate-200 active:scale-95 transition-all mt-4"
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-4 bg-brand-dark text-white rounded-2xl font-bold shadow-lg active:scale-95 transition-all mt-4 disabled:opacity-60 flex items-center justify-center"
           >
-            Login
+            {loading
+              ? <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              : 'Login'}
           </button>
         </form>
 

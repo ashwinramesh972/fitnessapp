@@ -6,6 +6,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from modules.workout.control import (
     get_today_workout, log_workout,
     get_workout_history, get_workout_by_date,
+    get_exercise_history,
 )
 
 workout_bp = Blueprint("workout", __name__)
@@ -47,6 +48,24 @@ def history():
 def by_date(date_str):
     user_id = int(get_jwt_identity())
     result, error = get_workout_by_date(user_id, date_str)
+    if error:
+        return jsonify(error), error["code"]
+    return jsonify(result), 200
+
+
+# ── Phase 2: Exercise history ─────────────────────────────────────────────────
+
+@workout_bp.route("/exercise/<int:exercise_id>/history", methods=["GET"])
+@jwt_required()
+def exercise_history(exercise_id):
+    """
+    Get recent performance history for one exercise.
+    Used to show "Last time you did this: 60kg × 12, 12, 11, 10"
+    Query param: ?limit=5 (default 5)
+    """
+    user_id = int(get_jwt_identity())
+    limit   = request.args.get("limit", 5, type=int)
+    result, error = get_exercise_history(user_id, exercise_id, limit=limit)
     if error:
         return jsonify(error), error["code"]
     return jsonify(result), 200

@@ -1,9 +1,10 @@
+// src/api/authApi.js
 import axiosClient from './axiosClient';
 
 const formatUser = (user) => {
   if (!user) return null;
   return {
-    id: user.id,
+    id:       user.id,
     username: user.username,
     details: {
       firstName:     user.details?.first_name,
@@ -17,6 +18,8 @@ const formatUser = (user) => {
       activityLevel: user.details?.activity_level,
       tdee:          user.details?.tdee,
       bmr:           user.details?.bmr,
+      calorieTarget: user.details?.calorie_target,
+      waterGoalMl:   user.details?.water_goal_ml ?? 3000,
     }
   };
 };
@@ -24,32 +27,55 @@ const formatUser = (user) => {
 export const authApi = {
   login: async (credentials) => {
     const response = await axiosClient.post('/auth/login', credentials);
+    const data = response.data;
+    // Phase 2: store both tokens
+    if (data.access_token)  localStorage.setItem('fitos_token',         data.access_token);
+    if (data.refresh_token) localStorage.setItem('fitos_refresh_token', data.refresh_token);
+    // Backward compat: old token field
+    if (data.token && !data.access_token) localStorage.setItem('fitos_token', data.token);
     return {
-      message: response.data.message,
-      token:   response.data.token,
-      user:    formatUser(response.data.user)
+      message:      data.message,
+      token:        data.access_token || data.token,
+      refreshToken: data.refresh_token,
+      user:         formatUser(data.user),
     };
   },
 
   register: async (uiData) => {
     const payload = {
-      username:        uiData.username,
-      password:        uiData.password,
-      first_name:      uiData.firstName,
-      last_name:       uiData.lastName,
-      email:           uiData.email,
-      age:             parseInt(uiData.age),
-      height:          parseFloat(uiData.height),
-      start_weight:    parseFloat(uiData.startWeight),
-      target_weight:   parseFloat(uiData.targetWeight),
-      activity_level:  uiData.activityLevel
+      username:       uiData.username,
+      password:       uiData.password,
+      first_name:     uiData.firstName,
+      last_name:      uiData.lastName,
+      email:          uiData.email,
+      age:            parseInt(uiData.age),
+      height:         parseFloat(uiData.height),
+      start_weight:   parseFloat(uiData.startWeight),
+      target_weight:  parseFloat(uiData.targetWeight),
+      activity_level: uiData.activityLevel,
     };
     const response = await axiosClient.post('/auth/register', payload);
+    const data = response.data;
+    if (data.access_token)  localStorage.setItem('fitos_token',         data.access_token);
+    if (data.refresh_token) localStorage.setItem('fitos_refresh_token', data.refresh_token);
+    if (data.token && !data.access_token) localStorage.setItem('fitos_token', data.token);
     return {
-      message: response.data.message,
-      token:   response.data.token,
-      user:    formatUser(response.data.user)
+      message:      data.message,
+      token:        data.access_token || data.token,
+      refreshToken: data.refresh_token,
+      user:         formatUser(data.user),
     };
+  },
+
+  logout: async () => {
+    try {
+      await axiosClient.post('/auth/logout');
+    } catch (_) {
+      // swallow — always clear locally
+    } finally {
+      localStorage.removeItem('fitos_token');
+      localStorage.removeItem('fitos_refresh_token');
+    }
   },
 
   getMe: async () => {
@@ -64,11 +90,17 @@ export const authApi = {
     if (uiData.activityLevel)         payload.activity_level = uiData.activityLevel;
     if (uiData.firstName)             payload.first_name     = uiData.firstName;
     if (uiData.lastName)              payload.last_name      = uiData.lastName;
-
+    if (uiData.waterGoalMl  != null)  payload.water_goal_ml  = parseInt(uiData.waterGoalMl);
+    if (uiData.calorieTarget != null) payload.calorie_target = parseFloat(uiData.calorieTarget);
     const response = await axiosClient.put('/auth/me', payload);
-    return {
-      message: response.data.message,
-      user:    formatUser(response.data)
-    };
-  }
+    return { user: formatUser(response.data) };
+  },
+
+  changePassword: async (currentPassword, newPassword) => {
+    const response = await axiosClient.post('/auth/change-password', {
+      current_password: currentPassword,
+      new_password:     newPassword,
+    });
+    return response.data;
+  },
 };
