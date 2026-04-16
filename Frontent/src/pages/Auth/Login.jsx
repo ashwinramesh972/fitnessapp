@@ -84,7 +84,7 @@ const Login = () => {
           <InputField
             name="username"
             label="Username"
-            placeholder="ashwin"
+            placeholder="Username"
             value={credentials.username}
             onChange={(e) => {
               setCredentials((prev) => ({
