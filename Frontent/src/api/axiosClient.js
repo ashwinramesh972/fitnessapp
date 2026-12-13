@@ -12,6 +12,13 @@ const axiosClient = axios.create({
 
 axiosClient.interceptors.request.use(
   (config) => {
+    // Lets the backend use the user's local date/time instead of the server's (UTC)
+    try {
+      config.headers['X-Timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      /* very old browser: backend falls back to India time */
+    }
+
     const token = localStorage.getItem('fitos_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;

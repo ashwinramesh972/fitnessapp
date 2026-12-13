@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { waterApi } from '../../api/metricsApi';
-import { Droplets } from 'lucide-react';
+import { Droplets, Undo2 } from 'lucide-react';
 
 const GOAL_ML = 3000;
 const QUICK_AMOUNTS = [250, 500, 750];
@@ -8,6 +8,7 @@ const QUICK_AMOUNTS = [250, 500, 750];
 const WaterCard = ({ totalMl, onUpdate }) => {
   const [loading, setLoading] = useState(false);
   const [activeAmount, setActiveAmount] = useState(null);
+  const [lastEntry, setLastEntry] = useState(null); // { id, ml } of the last tap, for undo
 
   const pct = Math.min(((totalMl || 0) / GOAL_ML) * 100, 100);
   const totalL = ((totalMl || 0) / 1000).toFixed(1);
@@ -21,13 +22,28 @@ const WaterCard = ({ totalMl, onUpdate }) => {
     setLoading(true);
     setActiveAmount(ml);
     try {
-      await waterApi.log(ml);
+      const res = await waterApi.log(ml);
+      setLastEntry({ id: res.log_id, ml });
       onUpdate();
     } catch (err) {
       console.error('Water log failed:', err);
     } finally {
       setLoading(false);
       setActiveAmount(null);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!lastEntry) return;
+    setLoading(true);
+    try {
+      await waterApi.remove(lastEntry.id);
+      setLastEntry(null);
+      onUpdate();
+    } catch (err) {
+      console.error('Water undo failed:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -90,6 +106,16 @@ const WaterCard = ({ totalMl, onUpdate }) => {
           </button>
         ))}
       </div>
+
+      {lastEntry && (
+        <button
+          onClick={handleUndo}
+          disabled={loading}
+          className="-mt-2 flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-blue-600 disabled:opacity-50"
+        >
+          <Undo2 className="w-3 h-3" /> Undo +{lastEntry.ml} ml
+        </button>
+      )}
     </div>
   );
 };

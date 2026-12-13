@@ -123,6 +123,10 @@ export const waterApi = {
     const response = await axiosClient.post('/water/log', { amount_ml: parseInt(amountMl) });
     return response.data;
   },
+  remove: async (logId) => {
+    const response = await axiosClient.delete(`/water/${logId}`);
+    return response.data;
+  },
   getToday: async () => {
     const response = await axiosClient.get('/water/today');
     return {

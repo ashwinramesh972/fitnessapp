@@ -168,7 +168,7 @@ const CardioPage = () => {
       {/* Log Modal */}
       {showModal && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm"
           onClick={(e) => e.target === e.currentTarget && setShowModal(false)}
         >
           <div className="w-full max-w-md bg-white rounded-t-3xl shadow-2xl">
