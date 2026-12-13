@@ -561,32 +561,24 @@ def _seed_workout_day(user, current_date, workout_day, phase, counts):
         else:
             actual_weight = t_weight
 
-        # Actual reps: spread across sets slightly below/at target
-        if t_sets and t_reps:
-            # Parse the first number from strings like "12-15" or "12"
-            try:
-                base_reps = int(str(t_reps).split("-")[0].split(" ")[0])
-            except (ValueError, IndexError):
-                base_reps = 12
-            actual_reps_list = [
-                str(max(8, base_reps + random.randint(-1, 1)))
-                for _ in range(t_sets)
-            ]
-            actual_reps_str = ",".join(actual_reps_list)
-        else:
-            actual_reps_str = t_reps
+        # Phase 2 schema: one SetLog row per set, actual_reps is an integer.
+        try:
+            base_reps = int(str(t_reps).split("-")[0].split(" ")[0]) if t_reps else 12
+        except (ValueError, IndexError):
+            base_reps = 12
 
-        sl = SetLog(
-            workout_log_id = wl.id,
-            exercise_id    = exercise.id,
-            target_sets    = t_sets,
-            target_reps    = t_reps,
-            target_weight  = t_weight,
-            actual_sets    = t_sets,
-            actual_reps    = actual_reps_str,
-            actual_weight  = actual_weight,
-            notes          = None,
-        )
-        db.session.add(sl)
+        for set_number in range(1, (t_sets or 1) + 1):
+            db.session.add(SetLog(
+                workout_log_id = wl.id,
+                exercise_id    = exercise.id,
+                set_number     = set_number,
+                is_completed   = True,
+                target_sets    = t_sets,
+                target_reps    = t_reps,
+                target_weight  = t_weight,
+                actual_reps    = max(8, base_reps + random.randint(-1, 1)),
+                actual_weight  = actual_weight,
+                notes          = None,
+            ))
 
     counts["workout"] += 1
