@@ -2,6 +2,7 @@
 
 from datetime import date
 from extensions import db
+from helpers.time_helper import local_today, local_now
 from models import WorkoutLog, SetLog, WorkoutDay, Exercise, UserPlan
 
 
@@ -20,10 +21,10 @@ def get_today_workout(user_id):
             "log_id":        None,
         }, None
 
-    weeks_elapsed = (date.today() - user_plan.start_date).days // 7
+    weeks_elapsed = (local_today() - user_plan.start_date).days // 7
     phase = 1 if weeks_elapsed < 2 else 2
 
-    today_weekday = date.today().weekday()
+    today_weekday = local_today().weekday()
     workout_day   = WorkoutDay.query.filter_by(
         plan_id=user_plan.plan_id,
         day_of_week=today_weekday,
@@ -41,7 +42,7 @@ def get_today_workout(user_id):
 
     existing_log = WorkoutLog.query.filter_by(
         user_id=user_id,
-        date=date.today(),
+        date=local_today(),
     ).first()
 
     return {
@@ -100,7 +101,7 @@ def log_workout(user_id, data):
     workout_log = WorkoutLog(
         user_id          = user_id,
         workout_day_id   = workout_day_id,
-        date             = date.today(),
+        date             = local_today(),
         workout_type     = workout_type,
         duration_minutes = duration_minutes,
         notes            = notes,
@@ -111,7 +112,7 @@ def log_workout(user_id, data):
 
     # ── Determine phase ────────────────────────────────────────────────
     user_plan = UserPlan.query.filter_by(user_id=user_id, is_active=True).first()
-    weeks_elapsed = (date.today() - user_plan.start_date).days // 7 if user_plan else 0
+    weeks_elapsed = (local_today() - user_plan.start_date).days // 7 if user_plan else 0
     phase = 1 if weeks_elapsed < 2 else 2
 
     # ── Create per-set logs ────────────────────────────────────────────

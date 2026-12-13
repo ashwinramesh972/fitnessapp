@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from extensions import db
+from helpers.time_helper import local_today, local_now
 from models import DailyNote
 
 VALID_MOODS        = ["great", "good", "okay", "bad"]
@@ -23,7 +24,7 @@ def save_mood(user_id, data):
 
     note = DailyNote.query.filter_by(
         user_id=user_id,
-        date=date.today(),
+        date=local_today(),
         journal_type="mood",
     ).first()
 
@@ -32,10 +33,10 @@ def save_mood(user_id, data):
     else:
         note = DailyNote(
             user_id      = user_id,
-            date         = date.today(),
+            date         = local_today(),
             journal_type = "mood",
             mood         = mood,
-            logged_at    = datetime.now().time(),
+            logged_at    = local_now().time(),
         )
         db.session.add(note)
 
@@ -47,11 +48,11 @@ def get_today_mood(user_id):
     """Get today's mood check-in."""
     note = DailyNote.query.filter_by(
         user_id=user_id,
-        date=date.today(),
+        date=local_today(),
         journal_type="mood",
     ).first()
     return {
-        "date": date.today().isoformat(),
+        "date": local_today().isoformat(),
         "mood": note.mood if note else None,
     }, None
 
@@ -87,12 +88,12 @@ def add_journal_entry(user_id, data):
 
     note = DailyNote(
         user_id               = user_id,
-        date                  = date.today(),
+        date                  = local_today(),
         journal_type          = journal_type,
         custom_label          = custom_label,
         title                 = title,
         content               = content,
-        logged_at             = datetime.now().time(),
+        logged_at             = local_now().time(),
         linked_workout_log_id = linked_workout,
     )
     db.session.add(note)
@@ -135,16 +136,16 @@ def get_today_entries(user_id):
     """Get all journal entries for today (excludes mood — use /mood endpoint)."""
     notes = DailyNote.query.filter(
         DailyNote.user_id == user_id,
-        DailyNote.date    == date.today(),
+        DailyNote.date    == local_today(),
         DailyNote.journal_type != "mood",
     ).order_by(DailyNote.logged_at).all()
 
     mood_entry = DailyNote.query.filter_by(
-        user_id=user_id, date=date.today(), journal_type="mood"
+        user_id=user_id, date=local_today(), journal_type="mood"
     ).first()
 
     return {
-        "date":    date.today().isoformat(),
+        "date":    local_today().isoformat(),
         "mood":    mood_entry.mood if mood_entry else None,
         "entries": [_note_payload(n) for n in notes],
     }, None
@@ -203,7 +204,7 @@ def save_note(user_id, data):
 
     # Upsert today's personal journal
     note = DailyNote.query.filter_by(
-        user_id=user_id, date=date.today(), journal_type="personal"
+        user_id=user_id, date=local_today(), journal_type="personal"
     ).first()
 
     if note:
@@ -215,14 +216,14 @@ def save_note(user_id, data):
     else:
         note = DailyNote(
             user_id       = user_id,
-            date          = date.today(),
+            date          = local_today(),
             journal_type  = "personal",
             content       = content,
             work_done     = data.get("work_done"),
             challenges    = data.get("challenges"),
             new_learnings = data.get("new_learnings"),
             mood          = mood,
-            logged_at     = datetime.now().time(),
+            logged_at     = local_now().time(),
         )
         db.session.add(note)
 
@@ -233,9 +234,9 @@ def save_note(user_id, data):
 def get_today_note(user_id):
     """Legacy: Get today's personal journal entry."""
     note = DailyNote.query.filter_by(
-        user_id=user_id, date=date.today(), journal_type="personal"
+        user_id=user_id, date=local_today(), journal_type="personal"
     ).first()
-    return {"date": date.today().isoformat(), "note": _note_payload(note) if note else None}, None
+    return {"date": local_today().isoformat(), "note": _note_payload(note) if note else None}, None
 
 
 def get_note_history(user_id, page=1, per_page=20):

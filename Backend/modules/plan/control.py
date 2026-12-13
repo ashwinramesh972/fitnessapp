@@ -2,6 +2,7 @@
 
 from datetime import date
 from extensions import db
+from helpers.time_helper import local_today, local_now
 from models import Plan, UserPlan, WorkoutDay, Exercise
 
 
@@ -14,11 +15,11 @@ def get_active_plan(user_id):
     plan = user_plan.plan
 
     # Determine phase
-    weeks_elapsed = (date.today() - user_plan.start_date).days // 7
+    weeks_elapsed = (local_today() - user_plan.start_date).days // 7
     phase = 1 if weeks_elapsed < 2 else 2
 
     # Today's workout day
-    today_weekday = date.today().weekday()   # 0=Monday
+    today_weekday = local_today().weekday()   # 0=Monday
     workout_day = WorkoutDay.query.filter_by(
         plan_id=plan.id,
         day_of_week=today_weekday,
@@ -61,7 +62,7 @@ def switch_plan(user_id, data):
     new_plan = UserPlan(
         user_id    = user_id,
         plan_id    = plan_id,
-        start_date = date.today(),
+        start_date = local_today(),
         is_active  = True,
     )
     db.session.add(new_plan)

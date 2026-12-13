@@ -2,10 +2,12 @@
 
 from datetime import date
 from extensions import db
+from helpers.time_helper import local_today, local_now
 from models import CardioLog, User
 from helpers.cardio_helper import calculate_calories_burned
 
 VALID_ACTIVITIES = ["walk", "jog", "run", "cricket", "cycling", "other"]
+MAX_DURATION_MINUTES = 600
 
 
 def log_cardio(user_id, data):
@@ -30,8 +32,11 @@ def log_cardio(user_id, data):
             "error": f"activity_type must be one of: {', '.join(VALID_ACTIVITIES)}",
             "field": "activity_type", "code": 400,
         }
-    if not duration_minutes or duration_minutes <= 0:
+    if (not isinstance(duration_minutes, int) or isinstance(duration_minutes, bool)
+            or duration_minutes <= 0):
         return None, {"error": "duration_minutes must be a positive integer", "field": "duration_minutes", "code": 400}
+    if duration_minutes > MAX_DURATION_MINUTES:
+        return None, {"error": f"duration_minutes can't be more than {MAX_DURATION_MINUTES} (10 hours)", "field": "duration_minutes", "code": 400}
 
     # Get user's current weight for MET calculation
     user = User.query.get(user_id)
@@ -43,7 +48,7 @@ def log_cardio(user_id, data):
 
     log = CardioLog(
         user_id          = user_id,
-        date             = date.today(),
+        date             = local_today(),
         activity_type    = activity_type,
         duration_minutes = duration_minutes,
         distance_km      = distance_km,
@@ -63,12 +68,12 @@ def log_cardio(user_id, data):
 
 
 def get_today_cardio(user_id):
-    logs = CardioLog.query.filter_by(user_id=user_id, date=date.today()).all()
+    logs = CardioLog.query.filter_by(user_id=user_id, date=local_today()).all()
     total_calories = round(sum(log.calories_burned or 0 for log in logs), 1)
     total_minutes  = sum(log.duration_minutes for log in logs)
 
     return {
-        "date":            date.today().isoformat(),
+        "date":            local_today().isoformat(),
         "total_calories_burned": total_calories,
         "total_minutes":   total_minutes,
         "entries":         [_log_payload(log) for log in logs],

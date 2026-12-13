@@ -1,5 +1,6 @@
 # modules/auth/control.py
 
+import re
 import secrets
 from datetime import date, datetime, timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -8,6 +9,9 @@ from flask_jwt_extended import create_access_token, create_refresh_token
 from extensions import db
 from models import User, UserDetails
 from helpers.tdee_helper import calculate_bmr, calculate_tdee
+
+
+USERNAME_RE = re.compile(r"[A-Za-z0-9_]+")
 
 
 # ── Token config ─────────────────────────────────────────────────────────────
@@ -34,7 +38,7 @@ def register_user(data):
         return None, {"error": "Username must be at least 3 characters", "field": "username", "code": 400}
     if len(username) > 30:
         return None, {"error": "Username must be 30 characters or fewer", "field": "username", "code": 400}
-    if not username.isalnum() and '_' not in username:
+    if not USERNAME_RE.fullmatch(username):
         return None, {"error": "Username can only contain letters, numbers and underscores", "field": "username", "code": 400}
     if not password or len(password) < 6:
         return None, {"error": "Password must be at least 6 characters", "field": "password", "code": 400}

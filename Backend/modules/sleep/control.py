@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timedelta
 from extensions import db
+from helpers.time_helper import local_today, local_now
 from models import SleepLog
 from helpers.sleep_helper import calculate_sleep_hours
 
@@ -26,14 +27,14 @@ def start_sleep(user_id):
             "code": 409,
         }
 
-    now       = datetime.now()
+    now       = local_now()
     from_time = now.strftime("%H:%M")
 
     # Wake-up date will be determined when session ends.
     # For now set date = today.
     log = SleepLog(
         user_id           = user_id,
-        date              = date.today(),
+        date              = local_today(),
         sleep_type        = "main",
         from_time         = from_time,
         to_time           = "",          # filled on wake-up
@@ -69,11 +70,11 @@ def end_sleep(user_id):
             "code": 404,
         }
 
-    now     = datetime.now()
+    now     = local_now()
     to_time = now.strftime("%H:%M")
 
     # Wake-up date = today (authoritative)
-    active.date             = date.today()
+    active.date             = local_today()
     active.to_time          = to_time
     active.sleep_ended_at   = now
     active.is_active_session = False
@@ -100,7 +101,7 @@ def get_active_sleep_session(user_id):
         return {"active": False, "session": None}, None
 
     elapsed_hours = (
-        (datetime.now() - active.sleep_started_at).seconds / 3600
+        (local_now() - active.sleep_started_at).seconds / 3600
         if active.sleep_started_at else 0
     )
 
@@ -141,18 +142,27 @@ def log_sleep(user_id, data):
         return None, {"error": "to_time is required (HH:MM format)", "field": "to_time", "code": 400}
 
     # Phase 2: date = wake-up date (defaults to today)
-    wake_date = date.today()
+    wake_date = local_today()
     if "date" in data and data["date"]:
         try:
             wake_date = date.fromisoformat(data["date"])
         except ValueError:
             return None, {"error": "date must be YYYY-MM-DD format (your wake-up date)", "field": "date", "code": 400}
+    if wake_date > local_today():
+        return None, {"error": "You can't log sleep for a future date", "field": "date", "code": 400}
 
     try:
         datetime.strptime(from_time, "%H:%M")
         datetime.strptime(to_time, "%H:%M")
     except ValueError:
         return None, {"error": "Times must be in HH:MM format (e.g. 22:30)", "field": "from_time", "code": 400}
+
+    if from_time == to_time:
+        return None, {"error": "Wake-up time must be different from sleep time", "field": "to_time", "code": 400}
+    # Night sleep may cross midnight (23:30 → 07:00). A nap is a daytime block,
+    # so a wake time earlier than the start time is a typo, not a 23-hour nap.
+    if sleep_type == "nap" and to_time < from_time:
+        return None, {"error": "A nap must end after it starts (same day)", "field": "to_time", "code": 400}
 
     # Guard against accidentally logging same main sleep twice for same wake date
     if sleep_type == "main":
@@ -208,7 +218,7 @@ def delete_sleep_log(user_id, log_id):
 
 
 def get_today_sleep(user_id):
-    logs = SleepLog.query.filter_by(user_id=user_id, date=date.today()).all()
+    logs = SleepLog.query.filter_by(user_id=user_id, date=local_today()).all()
     total_hours = round(sum(log.duration_hours or 0 for log in logs), 1)
 
     # Also check for active session
@@ -216,7 +226,7 @@ def get_today_sleep(user_id):
     active_session = None
     if active:
         elapsed = (
-            (datetime.now() - active.sleep_started_at).seconds / 3600
+            (local_now() - active.sleep_started_at).seconds / 3600
             if active.sleep_started_at else 0
         )
         active_session = {
@@ -226,7 +236,7 @@ def get_today_sleep(user_id):
         }
 
     return {
-        "date":           date.today().isoformat(),
+        "date":           local_today().isoformat(),
         "total_hours":    total_hours,
         "active_session": active_session,
         "entries":        [_log_payload(log) for log in logs if not log.is_active_session],
