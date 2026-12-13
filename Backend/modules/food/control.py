@@ -3,13 +3,16 @@
 from datetime import date, datetime, timedelta
 from sqlalchemy import and_
 from extensions import db
+from helpers.time_helper import local_today, local_now
 from models import FoodItem, FoodLog, FoodLogItem, FoodRecommendation, UserPlan
 from helpers.calorie_helper import calculate_nutrition, units_to_grams
+
+MAX_GRAMS_PER_ITEM = 5000  # 5 kg of one food in one meal is almost certainly a typo
 
 
 def get_food_history(user_id, days=30):
     """Return food logs for the last N days, grouped by date."""
-    since = date.today() - timedelta(days=days)
+    since = local_today() - timedelta(days=days)
 
     logs = FoodLog.query.filter(
         and_(FoodLog.user_id == user_id, FoodLog.date >= since)
@@ -192,17 +195,17 @@ def log_food(user_id, data):
 
     food_log = FoodLog.query.filter_by(
         user_id=user_id,
-        date=date.today(),
+        date=local_today(),
         meal_number=meal_number,
     ).first()
 
     if not food_log:
         food_log = FoodLog(
             user_id     = user_id,
-            date        = date.today(),
+            date        = local_today(),
             meal_number = meal_number,
             meal_label  = meal_label,
-            logged_at   = datetime.now().time(),
+            logged_at   = local_now().time(),
         )
         db.session.add(food_log)
         db.session.flush()
@@ -230,12 +233,17 @@ def log_food(user_id, data):
                     "field": "units", "code": 400,
                 }
         elif "grams" in item_data:
-            grams = float(item_data["grams"])
+            try:
+                grams = float(item_data["grams"])
+            except (TypeError, ValueError):
+                return None, {"error": "grams must be a number", "field": "grams", "code": 400}
         else:
             return None, {"error": "Provide grams or units for each item", "field": "items", "code": 400}
 
         if grams <= 0:
             return None, {"error": "Amount must be greater than 0", "field": "grams", "code": 400}
+        if grams > MAX_GRAMS_PER_ITEM:
+            return None, {"error": f"Amount can't be more than {MAX_GRAMS_PER_ITEM} g for one item", "field": "grams", "code": 400}
 
         nutrition = calculate_nutrition(food_item, grams)
 
@@ -266,7 +274,7 @@ def log_food(user_id, data):
 
 
 def get_today_food(user_id):
-    logs = FoodLog.query.filter_by(user_id=user_id, date=date.today())\
+    logs = FoodLog.query.filter_by(user_id=user_id, date=local_today())\
                         .order_by(FoodLog.meal_number).all()
 
     total_calories = sum(log.total_calories() for log in logs)
@@ -275,7 +283,7 @@ def get_today_food(user_id):
     total_fat      = sum(log.total_fat()      for log in logs)
 
     return {
-        "date":   date.today().isoformat(),
+        "date":   local_today().isoformat(),
         "meals":  [_food_log_payload(log) for log in logs],
         "totals": {
             "calories": round(total_calories, 1),

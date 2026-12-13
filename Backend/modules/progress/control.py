@@ -2,6 +2,7 @@
 
 from datetime import date
 from extensions import db
+from helpers.time_helper import local_today, local_now
 from models import (
     WeightLog, FoodLog, CardioLog, WaterLog,
     SleepLog, User, UserPlan,
@@ -24,20 +25,20 @@ def log_weight(user_id, data):
     # Determine week number from active plan
     user_plan = UserPlan.query.filter_by(user_id=user_id, is_active=True).first()
     if user_plan:
-        week_number = (date.today() - user_plan.start_date).days // 7 + 1
+        week_number = (local_today() - user_plan.start_date).days // 7 + 1
     else:
         # No plan — count existing logs
         week_number = WeightLog.query.filter_by(user_id=user_id).count() + 1
 
     # Prevent duplicate for same date
-    existing = WeightLog.query.filter_by(user_id=user_id, date=date.today()).first()
+    existing = WeightLog.query.filter_by(user_id=user_id, date=local_today()).first()
     if existing:
         return None, {"error": "Weight already logged today", "field": "date", "code": 409}
 
     log = WeightLog(
         user_id     = user_id,
         week_number = week_number,
-        date        = date.today(),
+        date        = local_today(),
         weight      = weight,
         notes       = notes,
     )
@@ -87,7 +88,7 @@ def get_dashboard(user_id):
     Full daily summary — the calorie equation + all modules.
     TDEE - calories_in + calories_burned = net_balance
     """
-    today = date.today()
+    today = local_today()
     user  = User.query.get(user_id)
 
     if not user or not user.details:

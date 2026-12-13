@@ -1,7 +1,7 @@
 from flask import Flask, request, jsonify, g
 from flask_cors import CORS
 from flask_jwt_extended import exceptions as jwt_exceptions
-from config import Config
+from config import Config, check_production_secrets
 from extensions import db, migrate, jwt
 from logger import setup_logging, get_logger
 import time
@@ -9,9 +9,12 @@ import time
 logger = get_logger(__name__)
 
 
-def create_app():
+def create_app(config_overrides=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    if config_overrides:
+        app.config.update(config_overrides)
+    check_production_secrets(app.config)
 
     CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
 
